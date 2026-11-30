@@ -1286,6 +1286,71 @@ const tests = {
 					args: "black",
 					expect: [null, 0.0, 0.0],
 				},
+				{
+					name: "In-gamut OKLCh blue keeps its saturation",
+					args: "oklch(0.5 0.15 250)",
+					expect: [250, 1.165940890891455, 0.42114056260896976],
+				},
+				{
+					name: "In-gamut OKLCh blue keeps its saturation (lower branch)",
+					args: "oklch(0.6 0.05 250)",
+					expect: [250, 0.2690983063363939, 0.5358552795959186],
+				},
+				{
+					name: "Out of gamut OKLCh blue gets a saturation past 1, not a negative one",
+					args: "oklch(0.5 0.25 250)",
+					expect: [250, 3.8271450218169507, 0.42114056260896976],
+				},
+			],
+		},
+		{
+			name: "Okhsl out of gamut round trips",
+			description:
+				"Saturation keeps growing past 1 for out of gamut colors, so every chroma maps back to the same color instead of flipping the hue by 180°.",
+			run (color) {
+				return new Color(color).to("okhsl").to("oklch").coords;
+			},
+			tests: [
+				{
+					name: "Far out of gamut blue round-trips",
+					args: "oklch(0.5 0.25 250)",
+					expect: [0.5, 0.25, 250],
+				},
+				{
+					name: "Very far out of gamut round-trips",
+					args: "oklch(0.7 0.35 150)",
+					expect: [0.7, 0.35, 150],
+				},
+				{
+					name: "In-gamut blue round-trips",
+					args: "oklch(0.5 0.15 250)",
+					expect: [0.5, 0.15, 250],
+				},
+			],
+		},
+		{
+			name: "Missing hue conversion",
+			description:
+				"A missing hue makes the chroma meaningless, so the rectangular coordinates come out missing too — unlike an explicit zero hue, which is a real color direction.",
+			run (color) {
+				return new Color(color).to("oklab").coords;
+			},
+			tests: [
+				{
+					name: "oklch with none hue gives none a and b",
+					args: "oklch(0.5 0.2 none)",
+					expect: [0.5, null, null],
+				},
+				{
+					name: "oklch with zero hue keeps its a and b",
+					args: "oklch(0.5 0.2 0)",
+					expect: [0.5, 0.2, 0],
+				},
+				{
+					name: "lch with none hue gives none a and b",
+					run: () => new Color("lch", [50, 20, null]).to("lab").coords,
+					expect: [50, null, null],
+				},
 			],
 		},
 		{

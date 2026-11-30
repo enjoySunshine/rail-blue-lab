@@ -407,6 +407,55 @@ function computeMaxSaturation (a, b, lmsToRgb, okCoeff) {
 	return sat;
 }
 
+// The rational interpolation that maps saturation to chroma in the upper branch
+// (`s >= 0.8`, see `okhslToOklab`) approaches a finite chroma asymptote
+// (`k0 - k1 / k2`) as `t` grows whenever `k2 < 0`. Chromas at or beyond that
+// asymptote (far out of gamut colors) then have no saturation that maps back to
+// them: the inverse mapping produces a negative saturation, which flips the hue
+// by 180° on the round trip. Past `tLinear` (s = 1.2) the mapping is therefore
+// continued linearly — C¹ continuous — so saturation keeps growing with chroma
+// for out of gamut colors and every chroma round-trips.
+const tLinear = 2;
+
+/**
+ * Chroma for upper branch interpolation parameter `t`, extending the rational
+ * mapping linearly past `tLinear` when it would otherwise asymptote (`k2 < 0`).
+ * @param {number} t
+ * @param {number} k0
+ * @param {number} k1
+ * @param {number} k2
+ * @returns {number}
+ */
+function cAtT (t, k0, k1, k2) {
+	if (k2 < 0 && t > tLinear) {
+		let denom = 1.0 - k2 * tLinear;
+		return k0 + (tLinear * k1) / denom + (t - tLinear) * (k1 / denom ** 2);
+	}
+
+	return k0 + (t * k1) / (1.0 - k2 * t);
+}
+
+/**
+ * Inverse of `cAtT`: upper branch interpolation parameter `t` for a chroma.
+ * @param {number} c
+ * @param {number} k0
+ * @param {number} k1
+ * @param {number} k2
+ * @returns {number}
+ */
+function tAtC (c, k0, k1, k2) {
+	if (k2 < 0) {
+		let denom = 1.0 - k2 * tLinear;
+		let cLinear = k0 + (tLinear * k1) / denom;
+
+		if (c > cLinear) {
+			return tLinear + (c - cLinear) / (k1 / denom ** 2);
+		}
+	}
+
+	return (c - k0) / (k1 + k2 * (c - k0));
+}
+
 function okhslToOklab (hsl, lmsToRgb, okCoeff) {
 	// Convert Okhsl to Oklab.
 
@@ -446,7 +495,7 @@ function okhslToOklab (hsl, lmsToRgb, okCoeff) {
 			k2 = 1.0 - k1 / (cMax - cMid);
 		}
 
-		let c = k0 + (t * k1) / (1.0 - k2 * t);
+		let c = cAtT(t, k0, k1, k2);
 
 		a = c * a_;
 		b = c * b_;
@@ -491,7 +540,7 @@ function oklabToOkhsl (lab, lmsToRgb, okCoeff) {
 			k1 = (0.2 * cMid ** 2 * midInv ** 2) / c0;
 			k2 = 1.0 - k1 / (cMax - cMid);
 
-			t = (c - k0) / (k1 + k2 * (c - k0));
+			t = tAtC(c, k0, k1, k2);
 			s = mid + 0.2 * t;
 		}
 	}

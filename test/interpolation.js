@@ -204,6 +204,20 @@ export default {
 			],
 		},
 		{
+			name: "Out of gamut endpoint in Okhsl",
+			description: `An out of gamut color gets a saturation past 1 in Okhsl (not a negative one),
+			so gamut mapping it for interpolation keeps its hue and the midpoint stays on the shared hue
+			instead of flipping 180°.`,
+			data: { options: { space: "okhsl" } },
+			tests: [
+				{
+					name: "Midpoint of out of gamut and in-gamut blues keeps hue 250",
+					args: ["oklch(0.5 0.25 250)", "oklch(0.55 0.1 250)", 0.5],
+					expect: [250, 0.7914288016739441, 0.4497536734565882, 1],
+				},
+			],
+		},
+		{
 			name: "Powerless hue from conversion",
 			description: `Converting an achromatic color to a cylindrical polar space must produce a missing
 			(powerless) hue — even when floating point error leaves the color only nearly achromatic —

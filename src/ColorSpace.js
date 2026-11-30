@@ -239,9 +239,6 @@ export default class ColorSpace {
 			return coords;
 		}
 
-		// Convert NaN to 0, which seems to be valid in every coordinate of every color space
-		coords = coords.map(c => (isNone(c) ? 0 : c));
-
 		// Find connection space = lowest common ancestor in the base tree
 		let myPath = this.path;
 		let otherPath = space.path;
